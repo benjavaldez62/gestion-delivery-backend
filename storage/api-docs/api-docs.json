@@ -2456,7 +2456,147 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Pagos obtenidos correctamente."
+                        "description": "Pagos obtenidos correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "pagos": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "pedido_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "pedido": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "monto_total": {
+                                                                "type": "number"
+                                                            },
+                                                            "cliente_id": {
+                                                                "type": "integer",
+                                                                "nullable": true
+                                                            },
+                                                            "nombre_cliente": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "usuario_cliente": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "telefono_cliente": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "nullable": true
+                                                    },
+                                                    "monto": {
+                                                        "type": "number",
+                                                        "format": "float"
+                                                    },
+                                                    "fecha_pago": {
+                                                        "description": "Fecha calendario del pago serializada como timestamp UTC.",
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true
+                                                    },
+                                                    "pagado_en": {
+                                                        "description": "Instante del cobro en UTC; no disponible para pagos históricos.",
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true
+                                                    },
+                                                    "referencia": {
+                                                        "type": "string",
+                                                        "nullable": true
+                                                    },
+                                                    "metodo_pago": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "nombre": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "nullable": true
+                                                    },
+                                                    "estado_pago": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "nombre": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "nullable": true
+                                                    },
+                                                    "comprobantes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "pago_id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "tipo_comprobante": {
+                                                                    "type": "string"
+                                                                },
+                                                                "numero_comprobante": {
+                                                                    "type": "string"
+                                                                },
+                                                                "titular": {
+                                                                    "type": "string"
+                                                                },
+                                                                "url_pdf": {
+                                                                    "type": "string",
+                                                                    "nullable": true
+                                                                },
+                                                                "created_at": {
+                                                                    "type": "string",
+                                                                    "format": "date-time",
+                                                                    "nullable": true
+                                                                }
+                                                            },
+                                                            "type": "object"
+                                                        }
+                                                    },
+                                                    "created_at": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true
+                                                    },
+                                                    "updated_at": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "description": "No autenticado."
@@ -2621,7 +2761,141 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Pago obtenido correctamente."
+                        "description": "Pago obtenido correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "pago": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "pedido_id": {
+                                                    "type": "integer"
+                                                },
+                                                "pedido": {
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "monto_total": {
+                                                            "type": "number"
+                                                        },
+                                                        "cliente_id": {
+                                                            "type": "integer",
+                                                            "nullable": true
+                                                        },
+                                                        "nombre_cliente": {
+                                                            "type": "string",
+                                                            "nullable": true
+                                                        },
+                                                        "usuario_cliente": {
+                                                            "type": "string",
+                                                            "nullable": true
+                                                        },
+                                                        "telefono_cliente": {
+                                                            "type": "string",
+                                                            "nullable": true
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "nullable": true
+                                                },
+                                                "monto": {
+                                                    "type": "number",
+                                                    "format": "float"
+                                                },
+                                                "fecha_pago": {
+                                                    "description": "Fecha calendario del pago serializada como timestamp UTC.",
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "nullable": true
+                                                },
+                                                "pagado_en": {
+                                                    "description": "Instante del cobro en UTC; no disponible para pagos históricos.",
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "nullable": true
+                                                },
+                                                "referencia": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "metodo_pago": {
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "nombre": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "nullable": true
+                                                },
+                                                "estado_pago": {
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "nombre": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "nullable": true
+                                                },
+                                                "comprobantes": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "pago_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "tipo_comprobante": {
+                                                                "type": "string"
+                                                            },
+                                                            "numero_comprobante": {
+                                                                "type": "string"
+                                                            },
+                                                            "titular": {
+                                                                "type": "string"
+                                                            },
+                                                            "url_pdf": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "nullable": true
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "created_at": {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "nullable": true
+                                                },
+                                                "updated_at": {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "nullable": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "description": "No autenticado."

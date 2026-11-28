@@ -112,7 +112,57 @@ class PagoController extends Controller
             new OA\Parameter(name: 'metodo_pago_id', in: 'query', schema: new OA\Schema(type: 'integer')),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'Pagos obtenidos correctamente.'),
+            new OA\Response(
+                response: 200,
+                description: 'Pagos obtenidos correctamente.',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                        new OA\Property(property: 'pagos', type: 'array', items: new OA\Items(
+                            properties: [
+                                new OA\Property(property: 'id', type: 'integer'),
+                                new OA\Property(property: 'pedido_id', type: 'integer'),
+                                new OA\Property(property: 'pedido', properties: [
+                                    new OA\Property(property: 'id', type: 'integer'),
+                                    new OA\Property(property: 'monto_total', type: 'number'),
+                                    new OA\Property(property: 'cliente_id', type: 'integer', nullable: true),
+                                    new OA\Property(property: 'nombre_cliente', type: 'string', nullable: true),
+                                    new OA\Property(property: 'usuario_cliente', type: 'string', nullable: true),
+                                    new OA\Property(property: 'telefono_cliente', type: 'string', nullable: true),
+                                ], type: 'object', nullable: true),
+                                new OA\Property(property: 'monto', type: 'number', format: 'float'),
+                                new OA\Property(property: 'fecha_pago', type: 'string', format: 'date-time', nullable: true, description: 'Fecha calendario del pago serializada como timestamp UTC.'),
+                                new OA\Property(property: 'pagado_en', type: 'string', format: 'date-time', nullable: true, description: 'Instante del cobro en UTC; no disponible para pagos históricos.'),
+                                new OA\Property(property: 'referencia', type: 'string', nullable: true),
+                                new OA\Property(property: 'metodo_pago', properties: [
+                                    new OA\Property(property: 'id', type: 'integer'),
+                                    new OA\Property(property: 'nombre', type: 'string'),
+                                ], type: 'object', nullable: true),
+                                new OA\Property(property: 'estado_pago', properties: [
+                                    new OA\Property(property: 'id', type: 'integer'),
+                                    new OA\Property(property: 'nombre', type: 'string'),
+                                ], type: 'object', nullable: true),
+                                new OA\Property(property: 'comprobantes', type: 'array', items: new OA\Items(
+                                    properties: [
+                                        new OA\Property(property: 'id', type: 'integer'),
+                                        new OA\Property(property: 'pago_id', type: 'integer'),
+                                        new OA\Property(property: 'tipo_comprobante', type: 'string'),
+                                        new OA\Property(property: 'numero_comprobante', type: 'string'),
+                                        new OA\Property(property: 'titular', type: 'string'),
+                                        new OA\Property(property: 'url_pdf', type: 'string', nullable: true),
+                                        new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
+                                    ],
+                                    type: 'object'
+                                )),
+                                new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
+                                new OA\Property(property: 'updated_at', type: 'string', format: 'date-time', nullable: true),
+                            ],
+                            type: 'object'
+                        )),
+                    ],
+                    type: 'object'
+                )
+            ),
             new OA\Response(response: 401, description: 'No autenticado.'),
             new OA\Response(response: 404, description: 'No hay pagos disponibles.'),
             new OA\Response(response: 500, description: 'Error interno del servidor.'),
@@ -284,7 +334,53 @@ class PagoController extends Controller
             ),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'Pago obtenido correctamente.'),
+            new OA\Response(
+                response: 200,
+                description: 'Pago obtenido correctamente.',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'pago', properties: [
+                            new OA\Property(property: 'id', type: 'integer'),
+                            new OA\Property(property: 'pedido_id', type: 'integer'),
+                            new OA\Property(property: 'pedido', properties: [
+                                new OA\Property(property: 'id', type: 'integer'),
+                                new OA\Property(property: 'monto_total', type: 'number'),
+                                new OA\Property(property: 'cliente_id', type: 'integer', nullable: true),
+                                new OA\Property(property: 'nombre_cliente', type: 'string', nullable: true),
+                                new OA\Property(property: 'usuario_cliente', type: 'string', nullable: true),
+                                new OA\Property(property: 'telefono_cliente', type: 'string', nullable: true),
+                            ], type: 'object', nullable: true),
+                            new OA\Property(property: 'monto', type: 'number', format: 'float'),
+                            new OA\Property(property: 'fecha_pago', type: 'string', format: 'date-time', nullable: true, description: 'Fecha calendario del pago serializada como timestamp UTC.'),
+                            new OA\Property(property: 'pagado_en', type: 'string', format: 'date-time', nullable: true, description: 'Instante del cobro en UTC; no disponible para pagos históricos.'),
+                            new OA\Property(property: 'referencia', type: 'string', nullable: true),
+                            new OA\Property(property: 'metodo_pago', properties: [
+                                new OA\Property(property: 'id', type: 'integer'),
+                                new OA\Property(property: 'nombre', type: 'string'),
+                            ], type: 'object', nullable: true),
+                            new OA\Property(property: 'estado_pago', properties: [
+                                new OA\Property(property: 'id', type: 'integer'),
+                                new OA\Property(property: 'nombre', type: 'string'),
+                            ], type: 'object', nullable: true),
+                            new OA\Property(property: 'comprobantes', type: 'array', items: new OA\Items(
+                                properties: [
+                                    new OA\Property(property: 'id', type: 'integer'),
+                                    new OA\Property(property: 'pago_id', type: 'integer'),
+                                    new OA\Property(property: 'tipo_comprobante', type: 'string'),
+                                    new OA\Property(property: 'numero_comprobante', type: 'string'),
+                                    new OA\Property(property: 'titular', type: 'string'),
+                                    new OA\Property(property: 'url_pdf', type: 'string', nullable: true),
+                                    new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
+                                ],
+                                type: 'object'
+                            )),
+                            new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
+                            new OA\Property(property: 'updated_at', type: 'string', format: 'date-time', nullable: true),
+                        ], type: 'object'),
+                    ],
+                    type: 'object'
+                )
+            ),
             new OA\Response(response: 401, description: 'No autenticado.'),
             new OA\Response(response: 404, description: 'Pago no encontrado.'),
             new OA\Response(response: 500, description: 'Error interno al obtener el pago.'),

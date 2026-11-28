@@ -27,6 +27,7 @@ class PagoResource extends JsonResource
             ] : null),
             'monto' => (float) $this->monto,
             'fecha_pago' => $this->fecha_pago,
+            'pagado_en' => $this->pagado_en,
             'referencia' => $this->referencia,
             'metodo_pago' => $this->whenLoaded('metodoPago', function () {
                 return [
