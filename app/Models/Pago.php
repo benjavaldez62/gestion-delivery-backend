@@ -19,6 +19,7 @@ class Pago extends Model
         'metodo_pago_id',
         'monto',
         'fecha_pago',
+        'pagado_en',
         'estado_pago_id',
         'referencia',
     ];
@@ -26,6 +27,7 @@ class Pago extends Model
     protected $casts = [
         'monto' => 'decimal:2',
         'fecha_pago' => 'date',
+        'pagado_en' => 'datetime',
     ];
 
     public function pedido(): BelongsTo
