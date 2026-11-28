@@ -426,7 +426,7 @@ php artisan test
 - `tests/Feature/AuthLoginTest.php`: Login, hash de contraseñas, tokens Sanctum, rechazo de usuarios inactivos y validación de configuración de Google OAuth.
 - `tests/Feature/AuthLogoutTest.php`: Revocación de token y rechazo anónimo.
 - `tests/Feature/PasswordRecoveryTest.php`: Flujo `/forgot-password` y `/reset-password`, regla `test.com` y límites de tasa.
-- `tests/Feature/ProfileTest.php`: Actualización segura de perfil propio vía `PUT /api/profile`.
+- `tests/Feature/ProfileTest.php`: Actualización segura de perfil propio vía `PUT /api/profile`, sin permitir cambios al correo de la cuenta.
 - `tests/Feature/SecurityRoutesTest.php`: Protección `401` y control RBAC por rol (`403`) para `Administrador`, `SuperAdmin`, `Cocinero` y `Repartidor`.
 - `tests/Feature/CorsTest.php`: Verificación de preflight `OPTIONS` y orígenes autorizados.
 - `tests/Feature/BorradorCheckoutTest.php`: Creación atómica de `Pre-pedido`, límites de entrega, recálculo en servidor y rechazo de medios no habilitados.
