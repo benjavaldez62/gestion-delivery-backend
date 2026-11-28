@@ -17,7 +17,6 @@ it('allows an authenticated user to update only their own profile details', func
     $this->actingAs($user, 'sanctum')
         ->putJson('/api/profile', [
             'name' => 'Cocinero Actualizado',
-            'email' => 'cook-new@example.com',
             'telefono' => '+5493455124468',
             'direccion' => 'San Martín 123',
             'role_id' => 999,
@@ -26,27 +25,30 @@ it('allows an authenticated user to update only their own profile details', func
         ->assertOk()
         ->assertJsonPath('message', 'Perfil actualizado correctamente.')
         ->assertJsonPath('user.name', 'Cocinero Actualizado')
-        ->assertJsonPath('user.email', 'cook-new@example.com')
+        ->assertJsonPath('user.email', 'cook@example.com')
         ->assertJsonMissingPath('user.password');
 
     expect($user->fresh()->role_id)->toBe($role->id)
-        ->and($user->fresh()->activo)->toBeTrue();
+        ->and($user->fresh()->activo)->toBeTrue()
+        ->and($user->fresh()->email)->toBe('cook@example.com');
 });
 
-it('rejects invalid or already used profile email addresses', function () {
+it('rejects attempts to change the authenticated user email', function () {
     $role = Role::create(['nombre' => 'Repartidor']);
-    $user = User::factory()->create(['role_id' => $role->id]);
-    User::factory()->create(['email' => 'used@example.com', 'role_id' => $role->id]);
+    $user = User::factory()->create([
+        'email' => 'current@example.com',
+        'role_id' => $role->id,
+    ]);
 
     $this->actingAs($user, 'sanctum')
         ->putJson('/api/profile', [
             'name' => 'Repartidor Nuevo',
-            'email' => 'used@example.com',
+            'email' => 'changed@example.com',
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['email']);
 
-    expect($user->fresh()->email)->not->toBe('used@example.com');
+    expect($user->fresh()->email)->toBe('current@example.com');
 });
 
 it('applies checkout length and character limits to profile fields', function () {
@@ -54,7 +56,6 @@ it('applies checkout length and character limits to profile fields', function ()
     $user = User::factory()->create(['role_id' => $role->id]);
     $valid = [
         'name' => str_repeat('N', 25),
-        'email' => $user->email,
         'telefono' => '+'.str_repeat('1', 25),
         'direccion' => str_repeat('D', 25),
     ];
@@ -68,8 +69,6 @@ it('applies checkout length and character limits to profile fields', function ()
         ['telefono' => '123abc'],
         ['telefono' => '12+34'],
         ['direccion' => str_repeat('D', 26)],
-        ['email' => 'no-es-correo'],
-        ['email' => 'usuario@dominio'],
     ] as $invalid) {
         $this->putJson('/api/profile', array_merge($valid, $invalid))
             ->assertUnprocessable();

@@ -20,11 +20,11 @@ class UserController extends Controller
         tags: ['Usuarios'],
         requestBody: new OA\RequestBody(
             required: true,
+            description: 'El correo electrónico identifica la cuenta y no puede modificarse desde este endpoint. No incluir email en la solicitud.',
             content: new OA\JsonContent(
-                required: ['name', 'email'],
+                required: ['name'],
                 properties: [
                     new OA\Property(property: 'name', type: 'string', maxLength: 25, example: 'Marta Duglas'),
-                    new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$', example: 'marta@ejemplo.com'),
                     new OA\Property(property: 'telefono', type: 'string', nullable: true, maxLength: 26, pattern: '^\\+?[0-9]{1,25}$', example: '+5493455124468'),
                     new OA\Property(property: 'direccion', type: 'string', nullable: true, maxLength: 25, example: 'SM de Oro 79'),
                 ]
@@ -33,7 +33,7 @@ class UserController extends Controller
         responses: [
             new OA\Response(response: 200, description: 'Perfil actualizado correctamente.'),
             new OA\Response(response: 401, description: 'No autenticado.'),
-            new OA\Response(response: 422, description: 'Los datos proporcionados no son válidos.'),
+            new OA\Response(response: 422, description: 'Los datos no son válidos o se intentó modificar el correo electrónico.'),
         ]
     )]
     public function updateProfile(Request $request)
@@ -41,7 +41,7 @@ class UserController extends Controller
         $user = $request->user();
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:25', 'regex:/\S/'],
-            'email' => ['required', 'string', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]+$/', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['missing'],
             'telefono' => ['nullable', 'string', 'regex:/^\+?[0-9]{1,25}$/'],
             'direccion' => ['nullable', 'string', 'max:25', 'regex:/\S/'],
         ]);

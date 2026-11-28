@@ -4406,26 +4406,19 @@
                 "summary": "Actualizar el perfil del usuario autenticado",
                 "operationId": "116515f53f0ecf2584e4a57a7e7db4ba",
                 "requestBody": {
+                    "description": "El correo electrónico identifica la cuenta y no puede modificarse desde este endpoint. No incluir email en la solicitud.",
                     "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "required": [
-                                    "name",
-                                    "email"
+                                    "name"
                                 ],
                                 "properties": {
                                     "name": {
                                         "type": "string",
                                         "example": "Marta Duglas",
                                         "maxLength": 25
-                                    },
-                                    "email": {
-                                        "type": "string",
-                                        "format": "email",
-                                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
-                                        "example": "marta@ejemplo.com",
-                                        "maxLength": 255
                                     },
                                     "telefono": {
                                         "type": "string",
@@ -4454,7 +4447,7 @@
                         "description": "No autenticado."
                     },
                     "422": {
-                        "description": "Los datos proporcionados no son válidos."
+                        "description": "Los datos no son válidos o se intentó modificar el correo electrónico."
                     }
                 }
             }
