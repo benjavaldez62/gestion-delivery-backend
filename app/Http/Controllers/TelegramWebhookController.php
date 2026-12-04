@@ -31,6 +31,22 @@ class TelegramWebhookController extends Controller
     )]
     public function handle(Request $request): JsonResponse
     {
+        $editedMessage = $request->input('edited_message');
+        if (is_array($editedMessage)) {
+            $chatId = $editedMessage['chat']['id'] ?? null;
+            if (! $chatId) {
+                return response()->json(['status' => 'ignored', 'message' => 'No chat_id provided'], 200);
+            }
+
+            $this->telegramService->enviarMensaje(
+                (int) $chatId,
+                "⚠️ <b>Editar un mensaje en Telegram no modifica tu pedido.</b>\n\nEl pedido se gestiona únicamente con los datos registrados en la web.\n\nSi necesitás hacer cambios y tu pedido todavía no está <b>En preparación</b>, podés cancelarlo desde el bot (<b>❌ Cancelar mi pedido</b> o /cancelar) y generar uno nuevo desde la web.",
+                $this->tecladoPrincipal()
+            );
+
+            return response()->json(['status' => 'edited_message_ignored'], 200);
+        }
+
         $message = $request->input('message') ?? $request->all();
 
         $chatId = $message['chat']['id'] ?? $request->input('chat_id');
@@ -191,7 +207,7 @@ class TelegramWebhookController extends Controller
 
         $this->telegramService->enviarMensaje(
             (int) $chatId,
-            "⏳ <b>Pedido #{$pedido->id}:</b> En unos instantes se confirmará su pedido.\n\n💰 Total: <b>$".number_format((float) $pedido->monto_total, 2, ',', '.')."</b>\n\nTe iremos notificando por acá cada avance (en cocina, empaque y en camino con el repartidor).",
+            "⏳ <b>Pedido #{$pedido->id}:</b> En unos instantes se confirmará su pedido.\n\n💰 Total: <b>$".number_format((float) $pedido->monto_total, 2, ',', '.')."</b>\n\nTe iremos notificando por acá cada avance (en cocina, empaque y en camino con el repartidor).\n\nℹ️ Editar este mensaje en Telegram no modifica el pedido; si necesitás cambios antes de que pase a preparación, cancelalo desde el bot y generá uno nuevo en la web.",
             $this->construirReplyMarkupWeb('🌐 Ver en la Web', "{$frontendUrl}/carrito")
         );
 
