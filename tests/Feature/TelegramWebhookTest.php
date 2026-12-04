@@ -995,3 +995,150 @@ it('responde aviso general al tocar cancelar si todos los pedidos ya estan entre
         ->assertJsonPath('status', 'cancel_not_allowed')
         ->assertJsonPath('pedido_id', $pedidoEntregado->id);
 });
+
+it('ignora mensajes editados en webhook, advierte al usuario con el teclado principal y nunca confirma ni cancela pedidos', function () {
+    Http::fake();
+
+    EstadoPedido::firstOrCreate(['nombre' => 'Cancelado'], ['descripcion' => 'El pedido fue cancelado']);
+    $chatId = 811001;
+    $pedidoPreId = crearPrePedidoParaTelegram();
+    $pedidoConfirmadoId = crearPrePedidoParaTelegram();
+
+    // Confirmar uno de los pedidos mediante un mensaje normal
+    $this->postJson('/api/telegram/webhook', [
+        'message' => [
+            'chat' => ['id' => $chatId],
+            'text' => "/start {$pedidoConfirmadoId}",
+        ],
+    ])->assertOk()->assertJsonPath('status', 'confirmed');
+
+    // 1. Mensaje editado intentando confirmar un pre-pedido
+    $this->postJson('/api/telegram/webhook', [
+        'update_id' => 20001,
+        'edited_message' => [
+            'message_id' => 10,
+            'chat' => ['id' => $chatId, 'type' => 'private'],
+            'from' => ['username' => 'cliente_editor'],
+            'text' => "/start {$pedidoPreId}",
+        ],
+    ])->assertOk()->assertJsonPath('status', 'edited_message_ignored');
+
+    // 2. Mensaje editado intentando cancelar un pedido confirmado
+    $this->postJson('/api/telegram/webhook', [
+        'update_id' => 20002,
+        'edited_message' => [
+            'message_id' => 11,
+            'chat' => ['id' => $chatId, 'type' => 'private'],
+            'from' => ['username' => 'cliente_editor'],
+            'text' => '/cancelar',
+        ],
+    ])->assertOk()->assertJsonPath('status', 'edited_message_ignored');
+
+    // 3. Mensaje editado con texto libre
+    $this->postJson('/api/telegram/webhook', [
+        'update_id' => 20003,
+        'edited_message' => [
+            'message_id' => 12,
+            'chat' => ['id' => $chatId, 'type' => 'private'],
+            'from' => ['username' => 'cliente_editor'],
+            'text' => 'Quiero cambiar la dirección a Calle Nueva 456',
+        ],
+    ])->assertOk()->assertJsonPath('status', 'edited_message_ignored');
+
+    // 4. Mensaje editado sin chat_id es ignorado sin enviar mensaje
+    $this->postJson('/api/telegram/webhook', [
+        'update_id' => 20004,
+        'edited_message' => [
+            'message_id' => 13,
+            'text' => 'Sin chat',
+        ],
+    ])->assertOk()->assertJsonPath('status', 'ignored');
+
+    expect(Pedido::findOrFail($pedidoPreId)->estadoPedido->nombre)->toBe('Pre-pedido')
+        ->and(Pedido::findOrFail($pedidoConfirmadoId)->estadoPedido->nombre)->toBe('Sin Asignar');
+
+    Http::assertSentCount(4); // 1 confirmación + 3 advertencias de mensaje editado
+
+    Http::assertSent(function ($request) use ($chatId) {
+        $text = $request['text'] ?? '';
+
+        return str_contains($request->url(), 'sendMessage')
+            && $request['chat_id'] === $chatId
+            && str_contains($text, 'Editar un mensaje en Telegram no modifica tu pedido')
+            && str_contains($text, 'En preparación')
+            && str_contains($text, '/cancelar')
+            && isset($request['reply_markup']['keyboard']);
+    });
+});
+
+it('telegram:poll --once solicita message y edited_message y reenvia edited_message al webhook sin alterar pedidos', function () {
+    $chatId = 812002;
+    $pedidoPreId = crearPrePedidoParaTelegram();
+    $pedidoConfirmadoId = crearPrePedidoParaTelegram();
+
+    Http::fake([
+        'https://api.telegram.org/*/deleteWebhook' => Http::response(['ok' => true, 'result' => true], 200),
+        'https://api.telegram.org/*/getUpdates*' => Http::response([
+            'ok' => true,
+            'result' => [
+                [
+                    'update_id' => 30001,
+                    'edited_message' => [
+                        'message_id' => 21,
+                        'chat' => ['id' => $chatId, 'type' => 'private'],
+                        'from' => ['username' => 'usuario_poll'],
+                        'text' => "/start {$pedidoPreId}",
+                    ],
+                ],
+                [
+                    'update_id' => 30002,
+                    'edited_message' => [
+                        'message_id' => 22,
+                        'chat' => ['id' => $chatId, 'type' => 'private'],
+                        'from' => ['username' => 'usuario_poll'],
+                        'text' => '/cancelar',
+                    ],
+                ],
+            ],
+        ], 200),
+        'https://api.telegram.org/*/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 99]], 200),
+    ]);
+
+    // Dejar el segundo pedido confirmado previamente para verificar que tampoco se cancela
+    $estadoSinAsignar = EstadoPedido::firstOrCreate(
+        ['nombre' => 'Sin Asignar'],
+        ['descripcion' => 'El pedido fue creado y está pendiente de asignación de un recurso']
+    );
+    Pedido::findOrFail($pedidoConfirmadoId)->update([
+        'estado_pedidos_id' => $estadoSinAsignar->id,
+        'telegram_chat_id' => $chatId,
+    ]);
+
+    $this->artisan('telegram:poll', ['--once' => true])
+        ->expectsOutputToContain('[EDITADO]')
+        ->assertSuccessful();
+
+    expect(Pedido::findOrFail($pedidoPreId)->estadoPedido->nombre)->toBe('Pre-pedido')
+        ->and(Pedido::findOrFail($pedidoConfirmadoId)->estadoPedido->nombre)->toBe('Sin Asignar');
+
+    Http::assertSent(function ($request) {
+        if (! str_contains($request->url(), 'getUpdates')) {
+            return false;
+        }
+
+        $allowedUpdates = json_decode((string) ($request['allowed_updates'] ?? '[]'), true);
+
+        return is_array($allowedUpdates)
+            && in_array('message', $allowedUpdates, true)
+            && in_array('edited_message', $allowedUpdates, true);
+    });
+
+    Http::assertSent(function ($request) use ($chatId) {
+        $text = $request['text'] ?? '';
+
+        return str_contains($request->url(), 'sendMessage')
+            && $request['chat_id'] === $chatId
+            && str_contains($text, 'Editar un mensaje en Telegram no modifica tu pedido')
+            && isset($request['reply_markup']['keyboard']);
+    });
+});
