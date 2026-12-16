@@ -112,6 +112,57 @@ it('permite agregar un producto activo con codigo 201 y recalcula subtotales', f
     expect((float) $ctx['pedido']->fresh()->monto_total)->toEqual(6000.00);
 });
 
+it('rechaza adicionales de otra categoría al agregar y actualizar un ítem', function () {
+    $ctx = createTestContext();
+    $otraCategoria = Categoria::create([
+        'nombre' => 'Empanadas',
+        'descripcion' => 'Otra categoría',
+        'activo' => true,
+    ]);
+    $adicional = Adicional::create([
+        'categoria_id' => $otraCategoria->id,
+        'nombre' => 'Salsa picante',
+        'precio' => 100.00,
+        'activo' => true,
+    ]);
+    $user = $ctx['user'];
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson("/api/pedidos/{$ctx['pedido']->id}/items", [
+            'producto_id' => $ctx['productoActivo']->id,
+            'cantidad' => 1,
+            'adicionales' => [$adicional->id],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['adicionales.0'])
+        ->assertJsonFragment([
+            'El adicional seleccionado no pertenece a la categoría del producto ni es global.',
+        ]);
+
+    expect(PedidoItem::count())->toBe(0);
+
+    $item = PedidoItem::create([
+        'pedido_id' => $ctx['pedido']->id,
+        'producto_id' => $ctx['productoActivo']->id,
+        'cantidad' => 1,
+        'precio_unitario' => 2000.00,
+        'subtotal' => 2000.00,
+    ]);
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson("/api/pedido-items/{$item->id}", [
+            'cantidad' => 1,
+            'adicionales' => [$adicional->id],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['adicionales.0'])
+        ->assertJsonFragment([
+            'El adicional seleccionado no pertenece a la categoría del producto ni es global.',
+        ]);
+
+    expect($item->fresh()->adicionales)->toHaveCount(0);
+});
+
 it('rechaza modificar la cantidad de un item cuyo producto fue desactivado posteriormente con codigo 422', function () {
     $ctx = createTestContext();
 
@@ -382,4 +433,3 @@ it('actualiza la cantidad de un item con adicionales recalculando subtotal con e
     expect((float) $responseUpdate->json('item.subtotal'))->toBe(6900.00);
     expect((float) $ctx['pedido']->fresh()->monto_total)->toBe(6900.00);
 });
-

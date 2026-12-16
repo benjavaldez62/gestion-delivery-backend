@@ -93,7 +93,7 @@ class BorradorCheckoutController extends Controller
                 foreach ($adicionales as $adicional) {
                     if ($adicional->categoria_id !== null && $adicional->categoria_id !== (int) $producto->categoria_id) {
                         throw ValidationException::withMessages([
-                            "items.$index.adicionales" => 'Un adicional no corresponde a la categoría del producto.',
+                            "items.$index.adicionales" => 'El adicional seleccionado no pertenece a la categoría del producto ni es global.',
                         ]);
                     }
                     $precioCentavos += (int) round((float) $adicional->precio * 100);

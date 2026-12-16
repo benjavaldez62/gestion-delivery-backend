@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesAdicionalesPorCategoria;
 use App\Models\PedidoItem;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdatePedidoItemRequest extends FormRequest
 {
+    use ValidatesAdicionalesPorCategoria;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -20,7 +24,7 @@ class UpdatePedidoItemRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -88,6 +92,16 @@ class UpdatePedidoItemRequest extends FormRequest
                 $validator->errors()->add(
                     'producto_id',
                     'No se puede modificar un ítem cuyo producto se encuentra inactivo.'
+                );
+            }
+
+            $adicionalIds = $this->input('adicionales');
+            if ($item && $item->producto && is_array($adicionalIds)) {
+                $this->validarAdicionalesPorCategoria(
+                    $validator,
+                    $adicionalIds,
+                    $item->producto->categoria_id === null ? null : (int) $item->producto->categoria_id,
+                    'adicionales'
                 );
             }
         });
