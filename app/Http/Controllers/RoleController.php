@@ -27,10 +27,16 @@ class RoleController extends Controller
             new OA\Response(response: 500, description: 'Error interno del servidor.'),
         ]
     )]
-    public function index()
+    public function index(Request $request)
     {
         try {
-            $roles = Role::all();
+            $rolesQuery = Role::query();
+
+            if (! $this->esSuperAdmin($request)) {
+                $rolesQuery->whereRaw('LOWER(TRIM(nombre)) != ?', ['superadmin']);
+            }
+
+            $roles = $rolesQuery->get();
 
             if ($roles->isEmpty()) {
                 return response()->json([
@@ -61,10 +67,16 @@ class RoleController extends Controller
             new OA\Response(response: 500, description: 'Error interno del servidor.'),
         ]
     )]
-    public function indexDesactivados()
+    public function indexDesactivados(Request $request)
     {
         try {
-            $rolesDesactivados = Role::onlyTrashed()->get();
+            $rolesQuery = Role::onlyTrashed();
+
+            if (! $this->esSuperAdmin($request)) {
+                $rolesQuery->whereRaw('LOWER(TRIM(nombre)) != ?', ['superadmin']);
+            }
+
+            $rolesDesactivados = $rolesQuery->get();
 
             // Validación si NO hay roles desactivadas. Mostramos mensaje de error 404.
             if ($rolesDesactivados->isEmpty()) {
@@ -466,5 +478,10 @@ class RoleController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function esSuperAdmin(Request $request): bool
+    {
+        return mb_strtolower(trim($request->user()->role?->nombre ?? '')) === 'superadmin';
     }
 }

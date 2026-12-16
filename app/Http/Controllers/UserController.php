@@ -69,10 +69,20 @@ class UserController extends Controller
             new OA\Response(response: 500, description: 'Error al obtener los usuarios.'),
         ]
     )]
-    public function index()
+    public function index(Request $request)
     {
         try {
-            $users = User::with('role')->get();
+            $usersQuery = User::with('role');
+
+            if (! $this->esSuperAdmin($request)) {
+                $superAdminRoleIds = Role::withTrashed()
+                    ->whereRaw('LOWER(TRIM(nombre)) = ?', ['superadmin'])
+                    ->select('id');
+
+                $usersQuery->whereNotIn('role_id', $superAdminRoleIds);
+            }
+
+            $users = $usersQuery->get();
 
             // Caso NO hay usuarios
             if ($users->isEmpty()) {
@@ -671,11 +681,20 @@ class UserController extends Controller
             new OA\Response(response: 500, description: 'Error al intentar obtener los usuarios desactivados.'),
         ],
     )]
-    public function indexDesactivados()
+    public function indexDesactivados(Request $request)
     {
         try {
-            // llamamos lo inhabilitado
-            $usersDesactivados = User::with('role')->onlyTrashed()->get();
+            $usersQuery = User::with('role')->onlyTrashed();
+
+            if (! $this->esSuperAdmin($request)) {
+                $superAdminRoleIds = Role::withTrashed()
+                    ->whereRaw('LOWER(TRIM(nombre)) = ?', ['superadmin'])
+                    ->select('id');
+
+                $usersQuery->whereNotIn('role_id', $superAdminRoleIds);
+            }
+
+            $usersDesactivados = $usersQuery->get();
 
             // Caso 404: NO hay nada inhabilitado -> retornamos mensaje.
             if ($usersDesactivados->isEmpty()) {
@@ -706,5 +725,10 @@ class UserController extends Controller
             || $user->pedidosComoRepartidor()
                 ->whereDoesntHave('estadoPedido', fn ($query) => $query->whereRaw("LOWER(TRIM(nombre)) IN ('entregado', 'cancelado')"))
                 ->exists();
+    }
+
+    private function esSuperAdmin(Request $request): bool
+    {
+        return mb_strtolower(trim($request->user()->role?->nombre ?? '')) === 'superadmin';
     }
 }

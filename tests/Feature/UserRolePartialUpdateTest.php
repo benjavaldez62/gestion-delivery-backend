@@ -594,3 +594,79 @@ test('un Administrador no puede modificar ni desactivar el rol asignado a su cue
     $this->adminRole->refresh();
     expect($this->adminRole->nombre)->toBe('Administrador');
 });
+
+test('un Administrador no ve cuentas ni roles SuperAdmin en los listados', function () {
+    $superAdminRole = Role::create([
+        'nombre' => 'SuperAdmin',
+        'descripcion' => 'Control total del sistema',
+    ]);
+    $superAdmin = User::factory()->create([
+        'name' => 'Cuenta SuperAdmin',
+        'email' => 'superadmin@laposta.com',
+        'role_id' => $superAdminRole->id,
+        'activo' => true,
+    ]);
+    $superAdminDesactivado = User::factory()->create([
+        'name' => 'Cuenta SuperAdmin Desactivada',
+        'email' => 'superadmin.inactivo@laposta.com',
+        'role_id' => $superAdminRole->id,
+    ]);
+    $superAdminDesactivado->delete();
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->getJson('/api/users')
+        ->assertOk()
+        ->assertJsonMissing(['name' => 'Cuenta SuperAdmin']);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->getJson('/api/users-desactivados')
+        ->assertNotFound()
+        ->assertJsonMissing(['name' => 'Cuenta SuperAdmin Desactivada']);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->getJson('/api/roles')
+        ->assertOk()
+        ->assertJsonMissing(['nombre' => 'SuperAdmin']);
+
+    $superAdminRole->delete();
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->getJson('/api/roles-desactivados')
+        ->assertNotFound();
+
+    expect($superAdmin->trashed())->toBeFalse();
+});
+
+test('un SuperAdmin puede ver cuentas y roles SuperAdmin en los listados', function () {
+    $superAdminRole = Role::create([
+        'nombre' => 'SuperAdmin',
+        'descripcion' => 'Control total del sistema',
+    ]);
+    $superAdmin = User::factory()->create([
+        'name' => 'Cuenta SuperAdmin',
+        'email' => 'superadmin@laposta.com',
+        'role_id' => $superAdminRole->id,
+        'activo' => true,
+    ]);
+    $superAdminDesactivado = User::factory()->create([
+        'name' => 'Cuenta SuperAdmin Desactivada',
+        'email' => 'superadmin.inactivo@laposta.com',
+        'role_id' => $superAdminRole->id,
+    ]);
+    $superAdminDesactivado->delete();
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->getJson('/api/users')
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Cuenta SuperAdmin']);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->getJson('/api/users-desactivados')
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Cuenta SuperAdmin Desactivada']);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->getJson('/api/roles')
+        ->assertOk()
+        ->assertJsonFragment(['nombre' => 'SuperAdmin']);
+});
