@@ -455,3 +455,4 @@ it('retorna 404 y no 500 al editar o eliminar un item cuyo pedido padre fue elim
         ->deleteJson("/api/pedido-items/{$itemId}")
         ->assertNotFound();
 });
+

@@ -87,6 +87,18 @@ it('retorna 200 al Administrador con KPIs, distribuciones, disponibilidad de sta
         'role_id' => $roles['repartidor']->id,
         'activo' => true,
     ]);
+    User::factory()->create([
+        'name' => 'Cocinero Inactivo',
+        'email' => 'cocinero.inactivo@test.com',
+        'role_id' => $roles['cocinero']->id,
+        'activo' => false,
+    ]);
+    User::factory()->create([
+        'name' => 'Repartidor Inactivo',
+        'email' => 'repartidor.inactivo@test.com',
+        'role_id' => $roles['repartidor']->id,
+        'activo' => false,
+    ]);
 
     $estadoSinAsignar = EstadoPedido::create(['nombre' => 'Sin asignar', 'descripcion' => 'Sin asignar']);
     $estadoEnPreparacion = EstadoPedido::create(['nombre' => 'En preparación', 'descripcion' => 'En preparación']);
@@ -206,14 +218,16 @@ it('retorna 200 al Administrador con KPIs, distribuciones, disponibilidad de sta
         ->and($cocineros['cocinero.ocupado@test.com']['pedidos_completados_periodo'])->toBe(1)
         ->and($cocineros['cocinero.ocupado@test.com']['pedidos_activos'][0]['id'])->toBe($pedidoActivoAsignado->id)
         ->and($cocineros['cocinero.libre@test.com']['disponible'])->toBeTrue()
-        ->and($cocineros['cocinero.libre@test.com']['pedidos_activos_count'])->toBe(0);
+        ->and($cocineros['cocinero.libre@test.com']['pedidos_activos_count'])->toBe(0)
+        ->and($cocineros->has('cocinero.inactivo@test.com'))->toBeFalse();
 
     // Verificar disponibilidad de repartidores
     $repartidores = collect($response->json('dashboard.staff.repartidores'))->keyBy('email');
     expect($repartidores['repartidor.ocupado@test.com']['disponible'])->toBeFalse()
         ->and($repartidores['repartidor.ocupado@test.com']['pedidos_activos_count'])->toBe(1)
         ->and($repartidores['repartidor.ocupado@test.com']['pedidos_completados_periodo'])->toBe(1)
-        ->and($repartidores['repartidor.libre@test.com']['disponible'])->toBeTrue();
+        ->and($repartidores['repartidor.libre@test.com']['disponible'])->toBeTrue()
+        ->and($repartidores->has('repartidor.inactivo@test.com'))->toBeFalse();
 
     // Verificar cola de pedidos para asignar
     $paraAsignar = $response->json('dashboard.pedidos_para_asignar');
@@ -347,4 +361,116 @@ it('excluye los pedidos en estado Pre-pedido de las metricas, distribucion de es
     $nombresEstados = collect($response->json('dashboard.por_estado'))->pluck('nombre')->all();
     expect($nombresEstados)->not->toContain('Pre-pedido')
         ->and($nombresEstados)->toContain('Sin Asignar');
+});
+
+it('prioriza nombre_cliente sobre cliente.username en dashboard y conserva el fallback cuando falta', function () {
+    $roles = crearRolesBaseDashboard();
+
+    $admin = User::factory()->create([
+        'role_id' => $roles['admin']->id,
+        'activo' => true,
+    ]);
+
+    $cocinero = User::factory()->create([
+        'email' => 'cocinero.nombre@test.com',
+        'role_id' => $roles['cocinero']->id,
+        'activo' => true,
+    ]);
+
+    $repartidor = User::factory()->create([
+        'email' => 'repartidor.nombre@test.com',
+        'role_id' => $roles['repartidor']->id,
+        'activo' => true,
+    ]);
+
+    $estadoSinAsignar = EstadoPedido::create(['nombre' => 'Sin asignar', 'descripcion' => 'Sin asignar']);
+    $estadoEnPreparacion = EstadoPedido::create(['nombre' => 'En preparación', 'descripcion' => 'En preparación']);
+    $metodoEfectivo = MetodoPago::create(['nombre' => 'Efectivo', 'descripcion' => 'Efectivo', 'activo' => true]);
+
+    $clienteWeb = Cliente::create([
+        'username' => 'web_3454123456',
+        'telefono' => '3454123456',
+        'direccion' => 'Av. Principal 100',
+    ]);
+
+    $pedidoConNombre = Pedido::create([
+        'cliente_id' => $clienteWeb->id,
+        'nombre_cliente' => 'Juan Pérez',
+        'estado_pedidos_id' => $estadoSinAsignar->id,
+        'metodo_pago_id' => $metodoEfectivo->id,
+        'subtotal' => 4000,
+        'monto_total' => 5500,
+    ]);
+
+    Pedido::create([
+        'cliente_id' => $clienteWeb->id,
+        'nombre_cliente' => '   ',
+        'estado_pedidos_id' => $estadoEnPreparacion->id,
+        'metodo_pago_id' => $metodoEfectivo->id,
+        'cocinero_id' => $cocinero->id,
+        'repartidor_id' => $repartidor->id,
+        'subtotal' => 6000,
+        'monto_total' => 7500,
+    ]);
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/dashboard');
+
+    $response->assertOk()
+        ->assertJsonPath('dashboard.pedidos_para_asignar.0.id', $pedidoConNombre->id)
+        ->assertJsonPath('dashboard.pedidos_para_asignar.0.cliente.username', 'Juan Pérez');
+
+    $cocineros = collect($response->json('dashboard.staff.cocineros'))->keyBy('email');
+    expect($cocineros['cocinero.nombre@test.com']['pedidos_activos'][0]['cliente'])->toBe('web_3454123456');
+});
+
+it('filtra el periodo hoy usando la zona horaria de pagos cuando UTC ya cambio de dia', function () {
+    $roles = crearRolesBaseDashboard();
+
+    $admin = User::factory()->create([
+        'role_id' => $roles['admin']->id,
+        'activo' => true,
+    ]);
+
+    $estadoEntregado = EstadoPedido::create(['nombre' => 'Entregado', 'descripcion' => 'Entregado']);
+    $cliente = Cliente::create([
+        'username' => 'cliente_tz',
+        'telefono' => '1122334455',
+        'direccion' => 'Calle TZ 100',
+    ]);
+
+    // 2026-11-16 22:30 America/Argentina/Buenos_Aires = 2026-11-17 01:30 UTC
+    Carbon::setTestNow(Carbon::parse('2026-11-17 01:30:00', 'UTC'));
+
+    try {
+        $pedidoDeHoyArt = Pedido::create([
+            'cliente_id' => $cliente->id,
+            'estado_pedidos_id' => $estadoEntregado->id,
+            'subtotal' => 3500,
+            'monto_total' => 3500,
+        ]);
+        // 20:00 ART del mismo 16/11 (23:00 UTC del 16/11)
+        $pedidoDeHoyArt->forceFill([
+            'created_at' => Carbon::parse('2026-11-16 23:00:00', 'UTC'),
+            'updated_at' => Carbon::parse('2026-11-16 23:00:00', 'UTC'),
+        ])->saveQuietly();
+
+        $pedidoDeAyerArt = Pedido::create([
+            'cliente_id' => $cliente->id,
+            'estado_pedidos_id' => $estadoEntregado->id,
+            'subtotal' => 9000,
+            'monto_total' => 9000,
+        ]);
+        // 23:30 ART del 15/11 (02:30 UTC del 16/11)
+        $pedidoDeAyerArt->forceFill([
+            'created_at' => Carbon::parse('2026-11-16 02:30:00', 'UTC'),
+            'updated_at' => Carbon::parse('2026-11-16 02:30:00', 'UTC'),
+        ])->saveQuietly();
+
+        $resHoy = $this->actingAs($admin, 'sanctum')->getJson('/api/dashboard?periodo=hoy');
+        $resHoy->assertOk()
+            ->assertJsonPath('dashboard.kpis.total_pedidos', 1);
+        expect((float) $resHoy->json('dashboard.kpis.ingresos_totales'))->toBe(3500.0);
+    } finally {
+        Carbon::setTestNow();
+    }
 });

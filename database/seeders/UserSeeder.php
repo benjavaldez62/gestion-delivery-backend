@@ -43,7 +43,7 @@ class UserSeeder extends Seeder
             'activo' => true,
         ]);
         User::create([
-            'name' => 'Aguistina Berra',
+            'name' => 'Agustina Berra',
             'email' => 'agustinaberra.ab@gmail.com',
             'password' => bcrypt('12345678'),
             'role_id' => 1, // Administrador
@@ -61,6 +61,13 @@ class UserSeeder extends Seeder
             'email' => 'studyfabri.a@gmail.com',
             'password' => bcrypt('12345678'),
             'role_id' => 3, // Repartidor
+            'activo' => true,
+        ]);
+        User::create([
+            'name' => 'SuperAdmin',
+            'email' => 'superadmin@test.com',
+            'password' => bcrypt('12345678'),
+            'role_id' => 4, // SuperAdmin
             'activo' => true,
         ]);
     }
