@@ -2,16 +2,11 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Requests\Concerns\ValidatesAdicionalesPorCategoria;
-use App\Models\Producto;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 class StoreBorradorCheckoutRequest extends FormRequest
 {
-    use ValidatesAdicionalesPorCategoria;
-
     public function authorize(): bool
     {
         return true;
@@ -32,36 +27,5 @@ class StoreBorradorCheckoutRequest extends FormRequest
             'items.*.adicionales' => ['present', 'array', 'max:30'],
             'items.*.adicionales.*' => ['integer', Rule::exists('adicionals', 'id')->where('activo', true)->whereNull('deleted_at')],
         ];
-    }
-
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            $items = $this->input('items', []);
-            if (! is_array($items)) {
-                return;
-            }
-
-            foreach ($items as $index => $item) {
-                if (! is_array($item) || ! is_array($item['adicionales'] ?? null)) {
-                    continue;
-                }
-
-                $productoId = $item['producto_id'] ?? null;
-                if (! is_int($productoId) && (! is_string($productoId) || ! ctype_digit($productoId))) {
-                    continue;
-                }
-
-                $producto = Producto::find($productoId);
-                if ($producto) {
-                    $this->validarAdicionalesPorCategoria(
-                        $validator,
-                        $item['adicionales'],
-                        $producto->categoria_id === null ? null : (int) $producto->categoria_id,
-                        "items.{$index}.adicionales"
-                    );
-                }
-            }
-        });
     }
 }

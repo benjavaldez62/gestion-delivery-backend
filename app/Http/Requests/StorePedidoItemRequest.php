@@ -2,17 +2,11 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Requests\Concerns\ValidatesAdicionalesPorCategoria;
-use App\Models\Producto;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 class StorePedidoItemRequest extends FormRequest
 {
-    use ValidatesAdicionalesPorCategoria;
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -24,7 +18,7 @@ class StorePedidoItemRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, ValidationRule|array<mixed>|string>
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -55,31 +49,6 @@ class StorePedidoItemRequest extends FormRequest
                 }),
             ],
         ];
-    }
-
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            $adicionalIds = $this->input('adicionales', []);
-            if (! is_array($adicionalIds) || $adicionalIds === []) {
-                return;
-            }
-
-            $productoId = $this->input('producto_id');
-            if (! is_int($productoId) && (! is_string($productoId) || ! ctype_digit($productoId))) {
-                return;
-            }
-
-            $producto = Producto::find($productoId);
-            if ($producto) {
-                $this->validarAdicionalesPorCategoria(
-                    $validator,
-                    $adicionalIds,
-                    $producto->categoria_id === null ? null : (int) $producto->categoria_id,
-                    'adicionales'
-                );
-            }
-        });
     }
 
     /**

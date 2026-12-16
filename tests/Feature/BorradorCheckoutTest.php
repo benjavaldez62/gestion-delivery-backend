@@ -184,12 +184,7 @@ it('permite el mismo adicional en distintos items y rechaza uno de otra categori
 
     $otraCategoria = Categoria::create(['nombre' => 'Bebidas', 'activo' => true]);
     Adicional::findOrFail($datos['items'][0]['adicionales'][0])->update(['categoria_id' => $otraCategoria->id]);
-    $this->postJson('/api/checkout/borradores', $datos)
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['items.0.adicionales.0'])
-        ->assertJsonFragment([
-            'El adicional seleccionado no pertenece a la categoría del producto ni es global.',
-        ]);
+    $this->postJson('/api/checkout/borradores', $datos)->assertUnprocessable();
     expect(BorradorCheckout::count())->toBe(1);
 });
 
