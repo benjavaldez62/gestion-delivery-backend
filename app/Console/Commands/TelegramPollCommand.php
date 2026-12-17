@@ -14,7 +14,9 @@ class TelegramPollCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'telegram:poll {--timeout=20 : Tiempo de espera en segundos para Long Polling}';
+    protected $signature = 'telegram:poll
+                            {--timeout=20 : Tiempo de espera en segundos para Long Polling}
+                            {--once : Procesa un único ciclo de getUpdates y finaliza}';
 
     /**
      * The console command description.
@@ -48,6 +50,7 @@ class TelegramPollCommand extends Command
         }
 
         $timeout = (int) $this->option('timeout');
+        $once = (bool) $this->option('once');
         $this->info("🤖 Bot de Telegram escuchando eventos en vivo (Long Polling timeout: {$timeout}s)...");
         $this->comment('Presioná CTRL+C para detener el proceso en cualquier momento.');
 
@@ -58,11 +61,14 @@ class TelegramPollCommand extends Command
                 $response = Http::timeout($timeout + 10)->get("https://api.telegram.org/bot{$botToken}/getUpdates", [
                     'offset' => $offset,
                     'timeout' => $timeout,
-                    'allowed_updates' => json_encode(['message']),
+                    'allowed_updates' => json_encode(['message', 'edited_message']),
                 ]);
 
                 if (! $response->successful()) {
                     $this->warn('Error al consultar Telegram. Estado HTTP: '.$response->status());
+                    if ($once) {
+                        break;
+                    }
                     sleep(2);
 
                     continue;
@@ -74,16 +80,24 @@ class TelegramPollCommand extends Command
                 foreach ($updates as $update) {
                     $offset = ($update['update_id'] ?? $offset) + 1;
 
-                    if (! isset($update['message'])) {
+                    $esEditado = isset($update['edited_message']) && is_array($update['edited_message']);
+                    $msg = $esEditado
+                        ? $update['edited_message']
+                        : (isset($update['message']) && is_array($update['message']) ? $update['message'] : null);
+
+                    if ($msg === null) {
                         continue;
                     }
 
-                    $msg = $update['message'];
                     $chatId = $msg['chat']['id'] ?? 'desconocido';
                     $text = $msg['text'] ?? '';
                     $from = $msg['from']['username'] ?? ($msg['from']['first_name'] ?? 'Usuario');
 
-                    $this->line('<fg=cyan>['.now()->format('H:i:s')."]</> Mensaje de <fg=yellow>@{$from}</> (chat: {$chatId}): \"{$text}\"");
+                    if ($esEditado) {
+                        $this->line('<fg=magenta>['.now()->format('H:i:s')."]</> [EDITADO] Mensaje de <fg=yellow>@{$from}</> (chat: {$chatId}): \"{$text}\"");
+                    } else {
+                        $this->line('<fg=cyan>['.now()->format('H:i:s')."]</> Mensaje de <fg=yellow>@{$from}</> (chat: {$chatId}): \"{$text}\"");
+                    }
 
                     // Delegar el procesamiento al mismo controlador que maneja el webhook
                     $request = Request::create('/api/telegram/webhook', 'POST', [], [], [], [
@@ -97,7 +111,14 @@ class TelegramPollCommand extends Command
                 }
             } catch (\Throwable $e) {
                 $this->error('Excepción en polling: '.$e::class);
+                if ($once) {
+                    break;
+                }
                 sleep(2);
+            }
+
+            if ($once) {
+                break;
             }
         }
 
