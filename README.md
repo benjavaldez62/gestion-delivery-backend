@@ -483,9 +483,21 @@ DB_PASSWORD=
 
 GOOGLE_CLIENT_ID=TU_CLIENT_ID.apps.googleusercontent.com
 
+# Correo SMTP (requerido por POST /api/forgot-password; MAIL_MAILER=log responde HTTP 503)
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_FROM_ADDRESS="no-reply@laposta.local"
+MAIL_FROM_NAME="${APP_NAME}"
+
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_BOT_USERNAME=
 ```
+
+> **Nota sobre recuperación de contraseña:** Asegurarse de que `FRONTEND_URL` apunte a la URL del frontend (se utiliza para generar el enlace `/restablecer-contrasena`) y de que el servidor SMTP configurado (Mailpit, Mailtrap o Gmail SMTP) esté activo. Las cuentas del dominio exacto `@test.com` quedan excluidas del flujo de recuperación por correo y deben contactar al administrador.
 
 ### 4. Generar clave de aplicación
 
