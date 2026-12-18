@@ -146,6 +146,7 @@ it('serializa referencia y la coleccion de comprobantes en PagoResource al consu
 
     $response->assertOk()
         ->assertJsonPath('pago.id', $pago->id)
+        ->assertJsonPath('pago.pagado_en', null)
         ->assertJsonPath('pago.referencia', 'TRX-COMPROBANTE-TEST')
         ->assertJsonCount(1, 'pago.comprobantes')
         ->assertJsonPath('pago.comprobantes.0.id', $comprobante->id)

@@ -20,11 +20,11 @@ class UserController extends Controller
         tags: ['Usuarios'],
         requestBody: new OA\RequestBody(
             required: true,
+            description: 'El correo electrónico identifica la cuenta y no puede modificarse desde este endpoint. No incluir email en la solicitud.',
             content: new OA\JsonContent(
-                required: ['name', 'email'],
+                required: ['name'],
                 properties: [
                     new OA\Property(property: 'name', type: 'string', maxLength: 25, example: 'Marta Duglas'),
-                    new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$', example: 'marta@ejemplo.com'),
                     new OA\Property(property: 'telefono', type: 'string', nullable: true, maxLength: 26, pattern: '^\\+?[0-9]{1,25}$', example: '+5493455124468'),
                     new OA\Property(property: 'direccion', type: 'string', nullable: true, maxLength: 25, example: 'SM de Oro 79'),
                 ]
@@ -33,7 +33,7 @@ class UserController extends Controller
         responses: [
             new OA\Response(response: 200, description: 'Perfil actualizado correctamente.'),
             new OA\Response(response: 401, description: 'No autenticado.'),
-            new OA\Response(response: 422, description: 'Los datos proporcionados no son válidos.'),
+            new OA\Response(response: 422, description: 'Los datos no son válidos o se intentó modificar el correo electrónico.'),
         ]
     )]
     public function updateProfile(Request $request)
@@ -41,7 +41,7 @@ class UserController extends Controller
         $user = $request->user();
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:25', 'regex:/\S/'],
-            'email' => ['required', 'string', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]+$/', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['missing'],
             'telefono' => ['nullable', 'string', 'regex:/^\+?[0-9]{1,25}$/'],
             'direccion' => ['nullable', 'string', 'max:25', 'regex:/\S/'],
         ]);
@@ -69,10 +69,20 @@ class UserController extends Controller
             new OA\Response(response: 500, description: 'Error al obtener los usuarios.'),
         ]
     )]
-    public function index()
+    public function index(Request $request)
     {
         try {
-            $users = User::with('role')->get();
+            $usersQuery = User::with('role');
+
+            if (! $this->esSuperAdmin($request)) {
+                $superAdminRoleIds = Role::withTrashed()
+                    ->whereRaw('LOWER(TRIM(nombre)) = ?', ['superadmin'])
+                    ->select('id');
+
+                $usersQuery->whereNotIn('role_id', $superAdminRoleIds);
+            }
+
+            $users = $usersQuery->get();
 
             // Caso NO hay usuarios
             if ($users->isEmpty()) {
@@ -671,11 +681,20 @@ class UserController extends Controller
             new OA\Response(response: 500, description: 'Error al intentar obtener los usuarios desactivados.'),
         ],
     )]
-    public function indexDesactivados()
+    public function indexDesactivados(Request $request)
     {
         try {
-            // llamamos lo inhabilitado
-            $usersDesactivados = User::with('role')->onlyTrashed()->get();
+            $usersQuery = User::with('role')->onlyTrashed();
+
+            if (! $this->esSuperAdmin($request)) {
+                $superAdminRoleIds = Role::withTrashed()
+                    ->whereRaw('LOWER(TRIM(nombre)) = ?', ['superadmin'])
+                    ->select('id');
+
+                $usersQuery->whereNotIn('role_id', $superAdminRoleIds);
+            }
+
+            $usersDesactivados = $usersQuery->get();
 
             // Caso 404: NO hay nada inhabilitado -> retornamos mensaje.
             if ($usersDesactivados->isEmpty()) {
@@ -706,5 +725,10 @@ class UserController extends Controller
             || $user->pedidosComoRepartidor()
                 ->whereDoesntHave('estadoPedido', fn ($query) => $query->whereRaw("LOWER(TRIM(nombre)) IN ('entregado', 'cancelado')"))
                 ->exists();
+    }
+
+    private function esSuperAdmin(Request $request): bool
+    {
+        return mb_strtolower(trim($request->user()->role?->nombre ?? '')) === 'superadmin';
     }
 }

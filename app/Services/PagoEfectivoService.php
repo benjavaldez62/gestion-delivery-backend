@@ -69,7 +69,11 @@ class PagoEfectivoService
         if ($estadoActual === 'pendiente') {
             $pagado = EstadoPagos::whereRaw('LOWER(TRIM(nombre)) = ?', ['pagado'])->first()
                 ?? EstadoPagos::create(['nombre' => 'Pagado', 'descripcion' => 'El pago ha sido completado exitosamente']);
-            $pago->update(['estado_pago_id' => $pagado->id, 'fecha_pago' => $fechaActual->toDateString()]);
+            $pago->update([
+                'estado_pago_id' => $pagado->id,
+                'fecha_pago' => $fechaActual->toDateString(),
+                'pagado_en' => $fechaActual->copy()->utc(),
+            ]);
         }
 
         $numero = 'T-'.Str::uuid();

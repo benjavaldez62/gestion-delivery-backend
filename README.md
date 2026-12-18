@@ -426,7 +426,7 @@ php artisan test
 - `tests/Feature/AuthLoginTest.php`: Login, hash de contraseñas, tokens Sanctum, rechazo de usuarios inactivos y validación de configuración de Google OAuth.
 - `tests/Feature/AuthLogoutTest.php`: Revocación de token y rechazo anónimo.
 - `tests/Feature/PasswordRecoveryTest.php`: Flujo `/forgot-password` y `/reset-password`, regla `test.com` y límites de tasa.
-- `tests/Feature/ProfileTest.php`: Actualización segura de perfil propio vía `PUT /api/profile`.
+- `tests/Feature/ProfileTest.php`: Actualización segura de perfil propio vía `PUT /api/profile`, sin permitir cambios al correo de la cuenta.
 - `tests/Feature/SecurityRoutesTest.php`: Protección `401` y control RBAC por rol (`403`) para `Administrador`, `SuperAdmin`, `Cocinero` y `Repartidor`.
 - `tests/Feature/CorsTest.php`: Verificación de preflight `OPTIONS` y orígenes autorizados.
 - `tests/Feature/BorradorCheckoutTest.php`: Creación atómica de `Pre-pedido`, límites de entrega, recálculo en servidor y rechazo de medios no habilitados.
@@ -483,9 +483,21 @@ DB_PASSWORD=
 
 GOOGLE_CLIENT_ID=TU_CLIENT_ID.apps.googleusercontent.com
 
+# Correo SMTP (requerido por POST /api/forgot-password; MAIL_MAILER=log responde HTTP 503)
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_FROM_ADDRESS="no-reply@laposta.local"
+MAIL_FROM_NAME="${APP_NAME}"
+
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_BOT_USERNAME=
 ```
+
+> **Nota sobre recuperación de contraseña:** Asegurarse de que `FRONTEND_URL` apunte a la URL del frontend (se utiliza para generar el enlace `/restablecer-contrasena`) y de que el servidor SMTP configurado (Mailpit, Mailtrap o Gmail SMTP) esté activo. Las cuentas del dominio exacto `@test.com` quedan excluidas del flujo de recuperación por correo y deben contactar al administrador.
 
 ### 4. Generar clave de aplicación
 

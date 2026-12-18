@@ -49,6 +49,8 @@ function contextoEntregaEfectivo(): array
 }
 
 it('registra el pago pendiente al confirmar y lo cobra al finalizar la entrega', function () {
+    $instanteCobro = Carbon::parse('2026-03-15 23:23:51', 'UTC');
+    $this->travelTo($instanteCobro);
     config(['services.telegram.bot_token' => 'token-ficticio']);
     Http::fake();
     $role = Role::create(['nombre' => 'Repartidor']);
@@ -82,9 +84,11 @@ it('registra el pago pendiente al confirmar y lo cobra al finalizar la entrega',
     $this->actingAs($repartidor, 'sanctum')
         ->putJson("/api/pedidos/{$pedidoId}", ['estado_pedidos_id' => $enCamino->id])->assertOk();
     $this->putJson("/api/pedidos/{$pedidoId}", ['estado_pedidos_id' => $entregado->id])
-        ->assertOk()->assertJsonPath('comprobante_enviado', true);
+        ->assertOk()->assertJsonPath('comprobante_enviado', true)
+        ->assertJsonPath('pedido.pagos.0.pagado_en', $instanteCobro->toISOString());
     expect($pago->fresh()->estadoPago->nombre)->toBe('Pagado')
         ->and($pago->fresh()->fecha_pago->toDateString())->toBe(now(config('app.pagos_timezone'))->toDateString())
+        ->and($pago->fresh()->pagado_en->utc()->toISOString())->toBe($instanteCobro->toISOString())
         ->and(Comprobante::where('pago_id', $pago->id)->count())->toBe(1);
     Http::assertSent(fn ($request) => str_contains($request['text'], 'Ticket no fiscal')
         && str_contains($request['text'], 'Nombre Apellido')

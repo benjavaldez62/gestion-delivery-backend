@@ -181,9 +181,9 @@ it('registra solo una vez el importe pendiente exacto del pedido y permite filtr
         ->assertJsonPath('pago.metodo_pago.nombre', 'Efectivo');
 });
 
-it('busca pagos por identificador, nombre o teléfono y combina los filtros', function () {
+it('busca pagos por id de pedido exacto o nombre/usuario sin incluir teléfono y combina los filtros', function () {
     $ctx = contextoGestionPago();
-    $ctx['pedido']->cliente->update(['username' => 'web_3511234567', 'telefono' => '(351) 123-4567']);
+    $ctx['pedido']->cliente->update(['username' => 'ana_lopez21', 'telefono' => '(351) 123-4567']);
     $ctx['pedido']->update(['nombre_cliente' => 'Ana López']);
     $pendiente = EstadoPagos::create(['nombre' => 'Pendiente']);
     $pagado = EstadoPagos::create(['nombre' => 'Pagado']);
@@ -205,17 +205,36 @@ it('busca pagos por identificador, nombre o teléfono y combina los filtros', fu
     $repartidor = User::factory()->create(['role_id' => Role::create(['nombre' => 'Repartidor'])->id, 'activo' => true]);
     $this->actingAs($repartidor, 'sanctum')->getJson('/api/pagos?busqueda=Ana')->assertForbidden();
     $this->actingAs($ctx['admin'], 'sanctum');
-    foreach (['ANA', 'ópez', '3511234567', '123-4567'] as $termino) {
+    foreach (['ANA', 'ópez', 'ana_lopez21'] as $termino) {
         $this->getJson('/api/pagos?'.http_build_query(['busqueda' => $termino]))
             ->assertOk()->assertJsonCount(1, 'pagos')
             ->assertJsonPath('pagos.0.id', $primero->id)
             ->assertJsonPath('pagos.0.pedido.nombre_cliente', 'Ana López')
             ->assertJsonPath('pagos.0.pedido.telefono_cliente', '(351) 123-4567');
     }
-    foreach ([$primero->id, $ctx['pedido']->id, $ctx['pedido']->cliente_id] as $numero) {
-        $this->getJson('/api/pagos?'.http_build_query(['busqueda' => (string) $numero]))
-            ->assertOk()->assertJsonFragment(['id' => $primero->id, 'pedido_id' => $ctx['pedido']->id]);
+    foreach (['3511234567', '123-4567', '351', '21'] as $sinCoincidencia) {
+        $this->getJson('/api/pagos?'.http_build_query(['busqueda' => $sinCoincidencia]))->assertNotFound();
     }
+    $this->getJson('/api/pagos?'.http_build_query(['busqueda' => (string) $ctx['pedido']->id]))
+        ->assertOk()->assertJsonFragment(['id' => $primero->id, 'pedido_id' => $ctx['pedido']->id]);
+    $clienteDistinto = new Cliente(['username' => 'distinto']);
+    $clienteDistinto->id = 888;
+    $clienteDistinto->save();
+    $pedidoDistinto = Pedido::create([
+        'cliente_id' => $clienteDistinto->id, 'nombre_cliente' => 'Mario Silva',
+        'estado_pedidos_id' => $ctx['pedido']->estado_pedidos_id, 'metodo_pago_id' => $ctx['metodo']->id,
+        'monto_total' => 500,
+    ]);
+    $pagoDistinto = new Pago([
+        'pedido_id' => $pedidoDistinto->id, 'metodo_pago_id' => $ctx['metodo']->id,
+        'estado_pago_id' => $pagado->id, 'monto' => 500, 'fecha_pago' => '2026-03-15',
+    ]);
+    $pagoDistinto->id = 999;
+    $pagoDistinto->save();
+    $this->getJson('/api/pagos?busqueda='.$pedidoDistinto->id)->assertOk()
+        ->assertJsonCount(1, 'pagos')->assertJsonPath('pagos.0.id', 999);
+    $this->getJson('/api/pagos?busqueda=999')->assertNotFound();
+    $this->getJson('/api/pagos?busqueda=888')->assertNotFound();
     $this->getJson('/api/pagos?'.http_build_query([
         'busqueda' => 'ana', 'estado_pago_id' => $pendiente->id, 'metodo_pago_id' => $ctx['metodo']->id,
     ]))->assertOk()->assertJsonCount(1, 'pagos')->assertJsonPath('pagos.0.id', $primero->id);
@@ -228,7 +247,7 @@ it('busca pagos por identificador, nombre o teléfono y combina los filtros', fu
     $this->getJson('/api/pagos?'.http_build_query(['busqueda' => str_repeat('a', 101)]))->assertUnprocessable();
     $ctx['pedido']->cliente->delete();
     $ctx['pedido']->delete();
-    $this->getJson('/api/pagos?busqueda=3511234567')->assertOk()
+    $this->getJson('/api/pagos?busqueda=Ana')->assertOk()
         ->assertJsonPath('pagos.0.pedido.nombre_cliente', 'Ana López')
         ->assertJsonPath('pagos.0.pedido.telefono_cliente', '(351) 123-4567');
 });

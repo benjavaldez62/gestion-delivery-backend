@@ -28,6 +28,10 @@ class DatabaseSeeder extends Seeder
             EstadoPagoSeeder::class,
         ]);
 
+        if (app()->environment('local')) {
+            $this->call(PagosDemoSeeder::class);
+        }
+
         if (app()->environment('testing')) {
             $this->call(PagoSeeder::class);
         }
