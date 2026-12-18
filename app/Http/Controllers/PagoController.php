@@ -107,7 +107,7 @@ class PagoController extends Controller
         security: [['sanctum' => []]],
         parameters: [
             new OA\Parameter(name: 'pedido_id', in: 'query', schema: new OA\Schema(type: 'integer')),
-            new OA\Parameter(name: 'busqueda', in: 'query', description: 'Número de pago, pedido o cliente, nombre o teléfono.', schema: new OA\Schema(type: 'string', maxLength: 100)),
+            new OA\Parameter(name: 'busqueda', in: 'query', description: 'Número exacto de pedido; si es texto, nombre o usuario.', schema: new OA\Schema(type: 'string', maxLength: 100)),
             new OA\Parameter(name: 'estado_pago_id', in: 'query', schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'metodo_pago_id', in: 'query', schema: new OA\Schema(type: 'integer')),
         ],
@@ -189,34 +189,24 @@ class PagoController extends Controller
             }
             $busqueda = trim($filtros['busqueda'] ?? '');
             if ($busqueda !== '') {
-                $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($busqueda)).'%';
-                $digitos = preg_match('/^[0-9\s()+.\-]+$/', $busqueda) ? preg_replace('/\D+/', '', $busqueda) : '';
-                $query->where(function ($q) use ($busqueda, $patron, $digitos) {
-                    if (ctype_digit($busqueda) && strlen($busqueda) <= 18) {
-                        $numero = (int) $busqueda;
-                        $q->where('pagos.id', $numero)->orWhere('pedido_id', $numero);
+                if (ctype_digit($busqueda)) {
+                    if (strlen($busqueda) <= 18) {
+                        $query->where('pedido_id', (int) $busqueda);
+                    } else {
+                        $query->whereRaw('1 = 0');
                     }
-                    $q->orWhereHas('pedido', function ($pedido) use ($busqueda, $patron, $digitos) {
-                        $pedido->withTrashed()->where(function ($filtro) use ($busqueda, $patron, $digitos) {
-                            if (ctype_digit($busqueda) && strlen($busqueda) <= 18) {
-                                $filtro->where('cliente_id', (int) $busqueda);
-                            }
-                            $filtro->orWhereRaw("LOWER(nombre_cliente) LIKE ? ESCAPE '!'", [$patron])
-                                ->orWhereHas('cliente', function ($cliente) use ($patron, $digitos) {
-                                    $cliente->withTrashed()->where(function ($datos) use ($patron, $digitos) {
-                                        $datos->whereRaw("LOWER(username) LIKE ? ESCAPE '!'", [$patron])
-                                            ->orWhereRaw("LOWER(telefono) LIKE ? ESCAPE '!'", [$patron]);
-                                        if ($digitos !== '') {
-                                            $datos->orWhereRaw(
-                                                "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(telefono, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') LIKE ?",
-                                                ['%'.$digitos.'%']
-                                            );
-                                        }
-                                    });
+                } else {
+                    $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($busqueda)).'%';
+                    $query->whereHas('pedido', function ($pedido) use ($patron) {
+                        $pedido->withTrashed()->where(function ($filtro) use ($patron) {
+                            $filtro->whereRaw("LOWER(nombre_cliente) LIKE ? ESCAPE '!'", [$patron])
+                                ->orWhereHas('cliente', function ($cliente) use ($patron) {
+                                    $cliente->withTrashed()
+                                        ->whereRaw("LOWER(username) LIKE ? ESCAPE '!'", [$patron]);
                                 });
                         });
                     });
-                });
+                }
             }
             $pagos = $query->get();
 
